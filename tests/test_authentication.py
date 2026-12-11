@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import time
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
@@ -184,13 +184,15 @@ async def auth(
 async def password_auth(
     session: ClientSession, api: _FakeEcovacsApi, alpha_2_country: str
 ) -> AsyncGenerator[Authenticator]:
+    config = create_rest_config(
+        session=session,
+        device_id=_DEVICE_ID,
+        alpha_2_country=alpha_2_country,
+        override_rest_url=api.url,
+    )
     authenticator = Authenticator(
-        create_rest_config(
-            session=session,
-            device_id=_DEVICE_ID,
-            alpha_2_country=alpha_2_country,
-            override_rest_url=api.url,
-        ),
+        # The fake api stands in for the Ecovacs cloud
+        replace(config, self_hosted=False),
         _ACCOUNT_ID,
         _PASSWORD_HASH,
         password=_PASSWORD,
@@ -751,6 +753,28 @@ async def test_password_login_rejects_other_login_results(
         await password_auth.authenticate()
 
     assert "getAuthCode" not in api.requests
+
+
+async def test_password_login_self_hosted_uses_login(
+    session: ClientSession, api: _FakeEcovacsApi
+) -> None:
+    authenticator = Authenticator(
+        create_rest_config(
+            session=session,
+            device_id=_DEVICE_ID,
+            alpha_2_country="US",
+            override_rest_url=api.url,
+        ),
+        _ACCOUNT_ID,
+        _PASSWORD_HASH,
+        password=_PASSWORD,
+    )
+
+    await authenticator.authenticate()
+    await authenticator.teardown()
+
+    assert api.requests["login"][0].query["password"] == _PASSWORD_HASH
+    assert "login2" not in api.requests
 
 
 @pytest.mark.parametrize("alpha_2_country", ["CN"])

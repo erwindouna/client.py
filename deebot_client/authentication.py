@@ -66,6 +66,7 @@ class RestConfiguration:
     portal_url: str
     login_url: str
     auth_code_url: str
+    self_hosted: bool = False
 
 
 def create_rest_config(
@@ -94,6 +95,7 @@ def create_rest_config(
         portal_url=portal_url,
         login_url=login_url,
         auth_code_url=auth_code_url,
+        self_hosted=bool(override_rest_url),
     )
 
 
@@ -130,7 +132,12 @@ class _AuthClient:
     async def login(self) -> Credentials:
         """Login using username and password."""
         _LOGGER.debug("Start login to EcovacsAPI")
-        if self._password is not None and self._config.country != COUNTRY_CHINA:
+        # Self-hosted servers still use the old login
+        if (
+            self._password is not None
+            and self._config.country != COUNTRY_CHINA
+            and not self._config.self_hosted
+        ):
             response = await self.__call_login2_api(self._password)
         else:
             response = await self.__call_login_api(
