@@ -743,7 +743,7 @@ async def test_risk_verification_keeps_ticket_after_wrong_code(
     assert "verifyDevice" not in api.requests
 
 
-@pytest.mark.parametrize("login_result", ["PASSWORD_ERROR", "MEDIUM_RISK", None])
+@pytest.mark.parametrize("login_result", ["MEDIUM_RISK", None])
 async def test_password_login_rejects_other_login_results(
     api: _FakeEcovacsApi, password_auth: Authenticator, login_result: str | None
 ) -> None:
@@ -753,6 +753,15 @@ async def test_password_login_rejects_other_login_results(
         await password_auth.authenticate()
 
     assert "getAuthCode" not in api.requests
+
+
+async def test_password_login_wrong_password(
+    api: _FakeEcovacsApi, password_auth: Authenticator
+) -> None:
+    api.responses["login2"]["data"]["loginResult"] = "PASSWORD_ERROR"
+
+    with pytest.raises(InvalidAuthenticationError, match="Login rejected"):
+        await password_auth.authenticate()
 
 
 async def test_password_login_self_hosted_uses_login(

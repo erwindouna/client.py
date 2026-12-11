@@ -310,6 +310,8 @@ class _AuthClient:
             raise DeviceVerificationRequiredError(msg)
         if result != "SUCCESS":
             msg = f"Login rejected ({result})"
+            if result == "PASSWORD_ERROR":
+                raise InvalidAuthenticationError(msg)
             raise AuthenticationError(msg)
         return data
 
